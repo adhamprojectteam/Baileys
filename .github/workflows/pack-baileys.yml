@@ -26,8 +26,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Build Workspace Dependencies (baileys-core, etc.)
+        run: |
+          for dir in packages/*; do
+            if [ -f "$dir/package.json" ]; then
+              NAME=$(node -p "require('./$dir/package.json').name || ''")
+              if [ "$NAME" != "@whiskeysockets/baileys" ] && [ "$NAME" != "baileys" ] && [[ "$NAME" != *"voip"* ]] && [[ "$NAME" != *"wasm"* ]]; then
+                echo "Building dependency: $NAME ($dir)"
+                pnpm --dir "$dir" build || true
+              fi
+            fi
+          done
+
       - name: Build & Pack Baileys
-        id: pack
         run: |
           PKG_INFO=$(node -e "
             const fs = require('fs');
@@ -50,7 +61,8 @@ jobs:
           PKG_NAME="${PKG_INFO##*|}"
           echo "Target package: $PKG_NAME ($PKG_DIR)"
 
-          pnpm --filter "${PKG_NAME}..." build || pnpm build
+          pnpm --filter "${PKG_NAME}^..." build || true
+          pnpm --dir "$PKG_DIR" build
           mkdir -p out
           pnpm --dir "$PKG_DIR" pack --pack-destination "$GITHUB_WORKSPACE/out"
           mv out/*.tgz out/baileys-ai-mod.tgz
