@@ -1244,8 +1244,9 @@ export const makeMessagesSocket = (
 			additionalNodes,
 			useUserDevicesCache,
 			useCachedGroupMetadata,
-			statusJidList,
+    	statusJidList,
 			groupStatus,
+			ai,
 			newsletterSubscriberOnly,
 			newsletterMutation,
 			newsletterMessage,
@@ -2324,13 +2325,31 @@ export const makeMessagesSocket = (
 				})
 			}
 
-			if (additionalNodes && additionalNodes.length > 0) {
+						if (additionalNodes && additionalNodes.length > 0) {
 				;(stanza.content as BinaryNode[]).push(...additionalNodes)
+			}
+
+			if (
+				ai &&
+				!isGroup &&
+				!isStatus &&
+				!isNewsletter &&
+				!isBot &&
+				!isRetryResend &&
+				!isPeerMessage &&
+				!isOwnDevice(destinationJid) &&
+				!(stanza.content as BinaryNode[]).some(node => node.tag === 'bot')
+			) {
+				;(stanza.content as BinaryNode[]).push({
+					tag: 'bot',
+					attrs: { biz_bot: '1' }
+				})
 			}
 
 			if (isBot && !isRetryResend && !(stanza.content as BinaryNode[]).some(node => node.tag === 'bot')) {
 				;(stanza.content as BinaryNode[]).push(buildDirectBotNode(jid))
 			}
+
 
 			// derived from the message, so a retry resending the stored vote, event answer or poll option keeps its markers
 			const addonMetaAttrs = getPollAddOptionMetaNode(message)?.attrs ?? getAddonMetaAttrs(message)
@@ -3667,6 +3686,13 @@ export const makeMessagesSocket = (
 							!!messageRetryManager?.isGroupStatusMessage(jid, groupStatusTargetId)
 						: undefined)
 
+								const isAiMsg = Boolean(
+					!isDeleteMsg &&
+						!isEditMsg &&
+						!isPinMsg &&
+						(('ai' in content && content.ai) || options.ai)
+				)
+
 				try {
 					await relayInOrder(jid, fullMsg.message!, {
 						messageId: fullMsg.key.id!,
@@ -3675,6 +3701,7 @@ export const makeMessagesSocket = (
 						additionalAttributes,
 						statusJidList: options.statusJidList,
 						groupStatus: effectiveGroupStatus,
+						ai: isAiMsg,
 						additionalNodes,
 						newsletterMessage: fullMsg,
 						newsletterReactionServerId,
@@ -3682,6 +3709,7 @@ export const makeMessagesSocket = (
 						// a scheduled message is accepted only once the server acks it
 						...(scheduled ? { awaitServerAck: true, encMediaType } : {})
 					})
+
 				} catch (error) {
 					// keep the record when the outcome is unknown (timeout, lost connection), so a later post still matches
 					const statusCode = error instanceof Boom ? error.output.statusCode : undefined
