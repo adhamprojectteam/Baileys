@@ -246,6 +246,11 @@ type ViewOnce = {
 	viewOnce?: boolean
 }
 
+type AiBadgeable = {
+	/** Attach `<bot biz_bot="1"/>` on 1:1 messages to display the AI badge. */
+	ai?: boolean
+}
+
 type Editable = {
 	/** The message to replace with this one. You can edit your own messages for about 15 minutes. */
 	edit?: WAMessageKey
@@ -694,12 +699,13 @@ export type AnyRegularMessageContent = (
 			/** Small text under the message. */
 			footer?: string
 	  }
-	| SharePhoneNumber
+		| SharePhoneNumber
 	| RequestPhoneNumber
 	| RequestLocation
 ) &
 	ViewOnce &
-	AssociableMessage
+	AssociableMessage &
+	AiBadgeable
 
 /**
  * Everything `sendMessage()` can send. Use one form at a time.
@@ -795,8 +801,10 @@ export type MessageRelayOptions = MinimalRelayOptions & {
 	useUserDevicesCache?: boolean
 	/** The people who can see a status sent to `status@broadcast`. */
 	statusJidList?: string[]
-	/** Mark the stanza as a group status (`<meta is_group_status="true">`); the jid must be a group. */
+		/** Mark the stanza as a group status (`<meta is_group_status="true">`); the jid must be a group. */
 	groupStatus?: boolean
+	/** Attach `<bot biz_bot="1"/>` on 1:1 messages to display the AI badge. */
+	ai?: boolean
 }
 
 /** Options for `sock.sendGroupHistory`. */
@@ -907,8 +915,11 @@ export type MiscMessageGenerationOptions = MinimalRelayOptions & {
 	 * Only text, or one image or video that is not view once, can be scheduled, in individual chats and groups.
 	 * The message is sent now, encrypted, and WhatsApp posts it at that time
 	 */
-	scheduledTimestamp?: Date | number
+		scheduledTimestamp?: Date | number
+	/** Attach `<bot biz_bot="1"/>` on 1:1 messages to display the AI badge. */
+	ai?: boolean
 }
+
 /** Options for `generateWAMessageFromContent()`. */
 export type MessageGenerationOptionsFromContent = MiscMessageGenerationOptions & {
 	/** Your own JID. */
