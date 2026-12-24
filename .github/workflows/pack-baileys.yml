@@ -1,0 +1,65 @@
+name: Build & Pack Baileys AI Mod
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: corepack enable || npm install -g pnpm
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build & Pack Baileys
+        id: pack
+        run: |
+          PKG_INFO=$(node -e "
+            const fs = require('fs');
+            const dirs = ['.'];
+            if (fs.existsSync('packages')) {
+              for (const d of fs.readdirSync('packages')) dirs.push('packages/' + d);
+            }
+            for (const dir of dirs) {
+              const p = dir + '/package.json';
+              if (!fs.existsSync(p)) continue;
+              const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+              if (j.name === '@whiskeysockets/baileys' || j.name === 'baileys') {
+                console.log(dir + '|' + j.name);
+                process.exit(0);
+              }
+            }
+            console.log('.|@whiskeysockets/baileys');
+          ")
+          PKG_DIR="${PKG_INFO%%|*}"
+          PKG_NAME="${PKG_INFO##*|}"
+          echo "Target package: $PKG_NAME ($PKG_DIR)"
+
+          pnpm --filter "${PKG_NAME}..." build || pnpm build
+          mkdir -p out
+          pnpm --dir "$PKG_DIR" pack --pack-destination "$GITHUB_WORKSPACE/out"
+          mv out/*.tgz out/baileys-ai-mod.tgz
+
+      - name: Publish Release Asset (.tgz)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create ai-mod out/baileys-ai-mod.tgz \
+            --title "Baileys AI Mod" \
+            --notes "Build otomatis fork adhamprojectteam/Baileys dengan dukungan ai: true" \
+            2>/dev/null || gh release upload ai-mod out/baileys-ai-mod.tgz --clobber
